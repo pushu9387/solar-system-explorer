@@ -1490,59 +1490,89 @@ function flyToPlanet(index) {
 }
 
 function setupVR() {
-    if (!('xr' in navigator)) {
-        document.getElementById('vr-button').style.display = 'none';
+    const button = document.getElementById('vr-button');
+    if (!button || !navigator.xr || typeof navigator.xr.isSessionSupported !== 'function') {
+        if (button) button.style.display = 'none';
         return;
     }
-    
-    navigator.xr.isSessionSupported('immersive-vr').then(supported => {
-        if (!supported) {
-            document.getElementById('vr-button').style.display = 'none';
-            return;
-        }
-        
-        document.getElementById('vr-button').addEventListener('click', toggleVR);
-    });
+
+    navigator.xr.isSessionSupported('immersive-vr')
+        .then((supported) => {
+            if (!supported) {
+                button.style.display = 'none';
+                return;
+            }
+            button.addEventListener('click', toggleVR);
+        })
+        .catch((error) => {
+            debugLog('WebXR capability check failed:', error);
+            button.disabled = true;
+            button.title = 'WebXR is unavailable in this browser or context.';
+            button.style.display = 'none';
+        });
 }
 
-function toggleVR() {
+async function toggleVR() {
+    const button = document.getElementById('vr-button');
+    if (!button || !navigator.xr || !renderer?.xr) return;
+
     if (vrEnabled) {
-        renderer.xr.getSession()?.end();
-        vrEnabled = false;
-        document.getElementById('vr-button').textContent = 'VR Mode';
-    } else {
+        try {
+            await renderer.xr.getSession()?.end();
+        } catch (error) {
+            debugLog('Unable to end WebXR session cleanly:', error);
+        } finally {
+            vrEnabled = false;
+            button.textContent = 'VR Mode';
+            renderer.setAnimationLoop(null);
+        }
+        return;
+    }
+
+    try {
         renderer.xr.enabled = true;
-        navigator.xr.requestSession('immersive-vr')
-            .then(session => {
-                renderer.xr.setSession(session);
-                vrEnabled = true;
-                document.getElementById('vr-button').textContent = 'Exit VR';
-                renderer.setAnimationLoop(() => renderer.render(scene, camera));
-                session.addEventListener('end', () => {
-                    vrEnabled = false;
-                    document.getElementById('vr-button').textContent = 'VR Mode';
-                    renderer.setAnimationLoop(null);
-                });
-            });
+        const session = await navigator.xr.requestSession('immersive-vr');
+        await renderer.xr.setSession(session);
+
+        vrEnabled = true;
+        button.textContent = 'Exit VR';
+        renderer.setAnimationLoop(() => renderer.render(scene, camera));
+        session.addEventListener('end', () => {
+            vrEnabled = false;
+            button.textContent = 'VR Mode';
+            renderer.setAnimationLoop(null);
+        }, { once: true });
+    } catch (error) {
+        vrEnabled = false;
+        button.textContent = 'VR Mode';
+        debugLog('Unable to start WebXR session:', error);
+        button.title = 'Could not start VR. Check HTTPS, headset support and browser permissions.';
     }
 }
 
 function setupFullscreen() {
-    document.getElementById('fullscreen-button').addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen()
-                .then(() => {
-                    document.getElementById('fullscreen-button').textContent = 'Exit Fullscreen';
-                });
-        } else {
-            document.exitFullscreen();
+    const button = document.getElementById('fullscreen-button');
+    if (!button || !document.documentElement.requestFullscreen) {
+        if (button) button.style.display = 'none';
+        return;
+    }
+
+    button.addEventListener('click', async () => {
+        try {
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen();
+                button.textContent = 'Exit Fullscreen';
+            } else if (document.exitFullscreen) {
+                await document.exitFullscreen();
+            }
+        } catch (error) {
+            debugLog('Fullscreen request was denied or is unsupported:', error);
+            button.title = 'Fullscreen is unavailable or was denied by the browser.';
         }
     });
-    
+
     document.addEventListener('fullscreenchange', () => {
-        if (!document.fullscreenElement) {
-            document.getElementById('fullscreen-button').textContent = 'Fullscreen';
-        }
+        button.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
     });
 }
 

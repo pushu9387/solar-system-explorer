@@ -1,5 +1,5 @@
 /**
- * Analytical J2000 Keplerian Ephemeris Engine (1800 AD - 2050 AD)
+ * Analytical J2000 Keplerian Ephemeris, Hohmann Transfer & Space Weather Parser
  * Reference: E. M. Standish (JPL / Caltech) "Keplerian Elements for Approximate Positions of the Major Planets"
  */
 (function (root, factory) {
@@ -13,6 +13,18 @@
 
   const AU_KM = 149597870.7;
   const SPEED_OF_LIGHT_KM_S = 299792.458;
+  const MU_SUN_KM3_S2 = 1.32712440018e11;
+
+  const ORBITAL_PERIOD_DAYS = {
+    mercury: 87.969,
+    venus: 224.701,
+    earth: 365.256,
+    mars: 686.98,
+    jupiter: 4332.589,
+    saturn: 10759.22,
+    uranus: 30685.4,
+    neptune: 60189.0,
+  };
 
   // Format: [a0, a_dot, e0, e_dot, I0, I_dot, L0, L_dot, wbar0, wbar_dot, omega0, omega_dot]
   const PLANET_ELEMENTS = {
@@ -30,8 +42,14 @@
     const raw = String(nameOrKey || '').trim().toLowerCase();
     if (PLANET_ELEMENTS[raw]) return raw;
     if (raw.startsWith('earth')) return 'earth';
-    if (PLANET_ELEMENTS[raw.split(' ')[0]]) return raw.split(' ')[0];
+    if (PLANET_ELEMENTS[raw.split(' ')[0]]) return PLANET_ELEMENTS[raw.split(' ')[0]] ? raw.split(' ')[0] : null;
     return null;
+  }
+
+  function wrapSignedDegrees(deg) {
+    let wrapped = ((deg % 360) + 360) % 360;
+    if (wrapped > 180) wrapped -= 360;
+    return wrapped;
   }
 
   function toJulianEphemerisDate(date) {
@@ -135,14 +153,152 @@
     };
   }
 
+  function computeHohmannTransfer(originInput, targetInput, date = new Date()) {
+    const originKey = resolveKey(originInput);
+    const targetKey = resolveKey(targetInput);
+    if (!originKey || !targetKey || originKey === targetKey) {
+      return null;
+    }
+
+    const refDate = date instanceof Date ? new Date(date.getTime()) : new Date(date);
+    if (Number.isNaN(refDate.getTime())) {
+      throw new Error('Invalid reference date supplied to Hohmann planner');
+    }
+
+    const a1 = PLANET_ELEMENTS[originKey][0];
+    const a2 = PLANET_ELEMENTS[targetKey][0];
+    const r1Km = a1 * AU_KM;
+    const r2Km = a2 * AU_KM;
+    const atAu = (a1 + a2) / 2;
+    const atKm = (r1Km + r2Km) / 2;
+
+    const v1KmS = Math.sqrt(MU_SUN_KM3_S2 / r1Km);
+    const v2KmS = Math.sqrt(MU_SUN_KM3_S2 / r2Km);
+    const vTransferDepart = Math.sqrt(MU_SUN_KM3_S2 * (2 / r1Km - 1 / atKm));
+    const vTransferArrive = Math.sqrt(MU_SUN_KM3_S2 * (2 / r2Km - 1 / atKm));
+
+    const dvDepartKmS = Math.abs(vTransferDepart - v1KmS);
+    const dvArriveKmS = Math.abs(v2KmS - vTransferArrive);
+    const totalDvKmS = dvDepartKmS + dvArriveKmS;
+
+    const tofSeconds = Math.PI * Math.sqrt(Math.pow(atKm, 3) / MU_SUN_KM3_S2);
+    const tofDays = tofSeconds / 86400;
+    const optimalPhaseDeg = wrapSignedDegrees(180 * (1 - Math.sqrt(Math.pow(atAu / a2, 3))));
+
+    const p1 = ORBITAL_PERIOD_DAYS[originKey];
+    const p2 = ORBITAL_PERIOD_DAYS[targetKey];
+    const synodicPeriodDays = Math.abs(1 / (1 / p1 - 1 / p2));
+
+    const originState = computeHeliocentricState(originKey, refDate);
+    const targetState = computeHeliocentricState(targetKey, refDate);
+    const currentPhaseDeg = wrapSignedDegrees(targetState.lonDeg - originState.lonDeg);
+    const phaseErrorDeg = Math.abs(wrapSignedDegrees(optimalPhaseDeg - currentPhaseDeg));
+
+    const scanDays = Math.min(5000, Math.ceil(synodicPeriodDays * 1.15));
+    let bestOffset = 0;
+    let bestError = phaseErrorDeg;
+    const baseMs = refDate.getTime();
+    for (let day = 1; day <= scanDays; day++) {
+      const candidate = new Date(baseMs + day * 86400000);
+      const oS = computeHeliocentricState(originKey, candidate);
+      const tS = computeHeliocentricState(targetKey, candidate);
+      const err = Math.abs(wrapSignedDegrees(optimalPhaseDeg - wrapSignedDegrees(tS.lonDeg - oS.lonDeg)));
+      if (err < bestError) {
+        bestError = err;
+        bestOffset = day;
+      }
+    }
+
+    const nextWindowDate = new Date(baseMs + bestOffset * 86400000);
+    return {
+      originKey,
+      targetKey,
+      transferDirection: a2 > a1 ? 'outbound' : 'inbound',
+      semiMajorAxisAu: atAu,
+      eccentricity: Math.abs(a2 - a1) / (a1 + a2),
+      dvDepartKmS,
+      dvArriveKmS,
+      totalDvKmS,
+      tofDays,
+      optimalPhaseDeg,
+      currentPhaseDeg,
+      phaseErrorDeg,
+      synodicPeriodDays,
+      daysUntilWindow: bestOffset,
+      nextWindowIso: nextWindowDate.toISOString().slice(0, 10),
+      originLonRad: originState.lonRad,
+      targetLonRad: targetState.lonRad,
+    };
+  }
+
+  function classifyKpScale(kp) {
+    if (!Number.isFinite(kp) || kp < 5) return 'G0 Quiet';
+    if (kp < 6) return 'G1 Minor';
+    if (kp < 7) return 'G2 Moderate';
+    if (kp < 8) return 'G3 Strong';
+    if (kp < 9) return 'G4 Severe';
+    return 'G5 Extreme';
+  }
+
+  function parseSpaceWeatherPayloads(kpPayload, windPayload) {
+    let kp = null;
+    let kpTime = null;
+    if (Array.isArray(kpPayload) && kpPayload.length > 1) {
+      const latest = kpPayload[kpPayload.length - 1];
+      if (Array.isArray(latest) && latest.length >= 2) {
+        const parsedKp = Number(latest[1]);
+        if (Number.isFinite(parsedKp) && parsedKp >= 0 && parsedKp <= 9.5) {
+          kp = parsedKp;
+          kpTime = typeof latest[0] === 'string' ? latest[0] : null;
+        }
+      }
+    }
+
+    let solarWindSpeedKmS = null;
+    let protonDensityCm3 = null;
+    let windTime = null;
+    if (Array.isArray(windPayload) && windPayload.length > 0) {
+      for (let i = windPayload.length - 1; i >= 0; i--) {
+        const row = windPayload[i];
+        if (row && typeof row === 'object' && !Array.isArray(row)) {
+          const speed = Number(row.proton_speed);
+          const density = Number(row.proton_density);
+          if (Number.isFinite(speed) && speed > 0) {
+            solarWindSpeedKmS = speed;
+            protonDensityCm3 = Number.isFinite(density) && density >= 0 ? density : null;
+            windTime = typeof row.time_tag === 'string' ? row.time_tag : null;
+            break;
+          }
+        }
+      }
+    }
+
+    return {
+      source: 'NOAA SWPC',
+      live: kp !== null || solarWindSpeedKmS !== null,
+      kp,
+      stormScale: kp !== null ? classifyKpScale(kp) : 'Nominal',
+      kpTime,
+      solarWindSpeedKmS,
+      protonDensityCm3,
+      windTime,
+    };
+  }
+
   return {
     AU_KM,
     SPEED_OF_LIGHT_KM_S,
+    MU_SUN_KM3_S2,
+    ORBITAL_PERIOD_DAYS,
     PLANET_ELEMENTS,
     resolveKey,
+    wrapSignedDegrees,
     toJulianEphemerisDate,
     computeHeliocentricState,
     computeSnapshot,
+    computeHohmannTransfer,
+    classifyKpScale,
+    parseSpaceWeatherPayloads,
     formatDelaySeconds,
   };
 });

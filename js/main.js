@@ -22,6 +22,7 @@ let activeEphemerisDate = new Date();
 let ephemerisSnapshot = typeof SolarEphemeris !== 'undefined'
     ? SolarEphemeris.computeSnapshot(activeEphemerisDate)
     : null;
+let transferArcMesh = null;
 let simTime = 0;
 let lastFrameTime = performance.now();
 let prevTrackedPos = null;
@@ -1056,6 +1057,8 @@ function setupMissionHudExtras() {
 
     setupCompareModal();
     setupEphemerisControls();
+    setupMissionPlanner();
+    fetchLiveSpaceWeather();
 
     const nav = document.getElementById('planet-nav');
     if (nav) {
@@ -1079,17 +1082,20 @@ function setupMissionHudExtras() {
     }
 
     window.addEventListener('keydown', (e) => {
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
         const modal = document.getElementById('compare-modal');
+        const missionModal = document.getElementById('mission-modal');
         if (e.key === 'Escape') {
-            if (modal && !modal.hidden) {
+            if (missionModal && !missionModal.hidden) {
+                missionModal.hidden = true;
+            } else if (modal && !modal.hidden) {
                 modal.hidden = true;
             } else {
                 document.getElementById('info-panel').style.display = 'none';
             }
             return;
         }
-        if (modal && !modal.hidden) return;
+        if ((modal && !modal.hidden) || (missionModal && !missionModal.hidden)) return;
         if (e.code === 'Space') {
             e.preventDefault();
             document.getElementById('pause-button')?.click();
@@ -1207,6 +1213,167 @@ function setupEphemerisControls() {
             if (speedInput) speedInput.disabled = ephemerisLockMode;
         });
     }
+}
+
+function removeTransferArc() {
+    if (transferArcMesh && scene) {
+        scene.remove(transferArcMesh);
+        transferArcMesh.geometry?.dispose?.();
+        transferArcMesh.material?.dispose?.();
+        transferArcMesh = null;
+    }
+}
+
+function updateTransferArc(plan, showArc) {
+    removeTransferArc();
+    if (!showArc || !plan || !scene || typeof THREE === 'undefined' || typeof SolarEphemeris === 'undefined') {
+        return;
+    }
+    const originObj = planets.find((p) => !p.isMoon && SolarEphemeris.resolveKey(p.data.name) === plan.originKey);
+    const targetObj = planets.find((p) => !p.isMoon && SolarEphemeris.resolveKey(p.data.name) === plan.targetKey);
+    if (!originObj || !targetObj) return;
+
+    const rOrigin = originObj.data.a;
+    const rTarget = targetObj.data.a;
+    const rPeri = Math.min(rOrigin, rTarget);
+    const rApo = Math.max(rOrigin, rTarget);
+    const semiMajor = (rPeri + rApo) / 2;
+    const ecc = (rApo - rPeri) / (rApo + rPeri);
+    const semiLatus = semiMajor * (1 - ecc * ecc);
+    const outbound = rTarget >= rOrigin;
+
+    const points = [];
+    const steps = 96;
+    for (let i = 0; i <= steps; i++) {
+        const frac = i / steps;
+        const trueAnomaly = outbound ? frac * Math.PI : Math.PI + frac * Math.PI;
+        const radius = semiLatus / (1 + ecc * Math.cos(trueAnomaly));
+        const angle = outbound
+            ? plan.originLonRad + trueAnomaly
+            : plan.originLonRad + (trueAnomaly - Math.PI);
+        points.push(new THREE.Vector3(radius * Math.cos(angle), 2.5, radius * Math.sin(angle)));
+    }
+
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.9,
+    });
+    transferArcMesh = new THREE.Line(geometry, material);
+    scene.add(transferArcMesh);
+}
+
+function fetchLiveSpaceWeather() {
+    const label = document.getElementById('swpc-label');
+    const chip = document.getElementById('swpc-chip');
+    if (!label) return;
+
+    fetch('/api/space-weather')
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Unavailable'))))
+        .then((data) => {
+            if (!data || !data.live) {
+                label.textContent = 'J2000 Ephemeris Ready';
+                return;
+            }
+            const kpPart = data.kp !== null ? `Kp ${data.kp.toFixed(1)} (${data.stormScale})` : 'SWPC Live';
+            const windPart = data.solarWindSpeedKmS !== null ? ` · ${Math.round(data.solarWindSpeedKmS)} km/s` : '';
+            label.textContent = `${kpPart}${windPart}`;
+            if (chip && data.kp !== null && data.kp >= 5) {
+                chip.classList.add('is-storm');
+            }
+        })
+        .catch(() => {
+            label.textContent = 'J2000 Ephemeris Ready';
+        });
+}
+
+function setupMissionPlanner() {
+    const openBtn = document.getElementById('mission-planner-btn');
+    const modal = document.getElementById('mission-modal');
+    const closeBtn = document.getElementById('close-mission-btn');
+    const originSel = document.getElementById('mission-origin');
+    const targetSel = document.getElementById('mission-target');
+    const arcToggle = document.getElementById('mission-show-arc');
+    const statsGrid = document.getElementById('mission-stats-grid');
+    const jumpBtn = document.getElementById('mission-jump-window');
+    if (!openBtn || !modal || !originSel || !targetSel || !statsGrid) return;
+
+    let currentPlan = null;
+
+    const addStatCard = (title, value) => {
+        const card = document.createElement('div');
+        card.className = 'planet-fact';
+        const lbl = document.createElement('span');
+        lbl.className = 'fact-lbl';
+        lbl.textContent = title;
+        const val = document.createElement('span');
+        val.className = 'fact-val mono';
+        val.textContent = value;
+        card.append(lbl, val);
+        return card;
+    };
+
+    const renderPlan = () => {
+        if (typeof SolarEphemeris === 'undefined') return;
+        const origin = originSel.value;
+        const target = targetSel.value;
+        const plan = SolarEphemeris.computeHohmannTransfer(origin, target, activeEphemerisDate);
+        currentPlan = plan;
+
+        if (!plan) {
+            statsGrid.replaceChildren(
+                addStatCard('Configuration Notice', 'Select two distinct planets to compute a Hohmann transfer orbit.')
+            );
+            removeTransferArc();
+            if (jumpBtn) jumpBtn.disabled = true;
+            return;
+        }
+
+        if (jumpBtn) jumpBtn.disabled = false;
+        const cards = [
+            addStatCard('Departure Burn Δv₁', `${plan.dvDepartKmS.toFixed(2)} km/s`),
+            addStatCard('Arrival Capture Δv₂', `${plan.dvArriveKmS.toFixed(2)} km/s`),
+            addStatCard('Total Heliocentric Δv', `${plan.totalDvKmS.toFixed(2)} km/s`),
+            addStatCard('Time of Flight', `${Math.round(plan.tofDays)} days (${(plan.tofDays / 30.44).toFixed(1)} mo)`),
+            addStatCard('Optimal vs Current Phase', `${plan.optimalPhaseDeg.toFixed(1)}° / ${plan.currentPhaseDeg.toFixed(1)}°`),
+            addStatCard('Next Window · Synodic', `${plan.nextWindowIso} (${plan.daysUntilWindow}d) · ${Math.round(plan.synodicPeriodDays)}d`),
+        ];
+        statsGrid.replaceChildren(...cards);
+        updateTransferArc(plan, Boolean(arcToggle?.checked));
+    };
+
+    openBtn.addEventListener('click', () => {
+        renderPlan();
+        modal.hidden = false;
+    });
+    closeBtn?.addEventListener('click', () => {
+        modal.hidden = true;
+    });
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.hidden = true;
+    });
+    originSel.addEventListener('change', renderPlan);
+    targetSel.addEventListener('change', renderPlan);
+    arcToggle?.addEventListener('change', () => {
+        if (currentPlan) {
+            updateTransferArc(currentPlan, Boolean(arcToggle.checked));
+        }
+    });
+    jumpBtn?.addEventListener('click', () => {
+        if (!currentPlan) return;
+        const targetDate = new Date(`${currentPlan.nextWindowIso}T12:00:00Z`);
+        const lockInput = document.getElementById('ephemeris-lock');
+        const dateInput = document.getElementById('ephemeris-date');
+        const speedInput = document.getElementById('speed');
+        ephemerisLockMode = true;
+        if (lockInput) lockInput.checked = true;
+        if (speedInput) speedInput.disabled = true;
+        if (dateInput) dateInput.value = currentPlan.nextWindowIso;
+        applyEphemerisDate(targetDate);
+        renderPlan();
+        modal.hidden = true;
+    });
 }
 
 function computeLightTimeLabel(distanceStr) {

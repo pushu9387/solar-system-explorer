@@ -11,6 +11,8 @@ Interactive 3D WebGL solar system observatory combining a compressed Three.js sc
 ## Key Capabilities
 
 - **Analytical J2000 Ephemeris Engine (1800–2050 AD):** Solves Kepler's equation ($M = E - e\sin E$) via Newton-Raphson iteration from JPL Standish Table 1 orbital elements (`js/ephemeris.js`) to compute live heliocentric longitude ($\lambda^\circ$), solar distance (AU & million km), live Earth-to-planet distance, and one-way light/radio delay for any calendar date.
+- **Interplanetary Hohmann Mission Planner:** Computes departure & capture $\Delta v$ (`km/s`), transfer flight time, optimal vs. current orbital phase angle, synodic period, next optimal J2000 launch window date, and renders the 3D orbital transfer ellipse right inside the Three.js scene.
+- **Live NOAA Space Weather Telemetry (`/api/space-weather`):** Serverless proxy with 5-minute edge cache fetching live NOAA SWPC Planetary Kp geomagnetic index & RTSW solar wind velocity (`km/s`) using zero paid APIs (falling back cleanly in static/offline environments).
 - **Dual Observation Modes:** Switch between **Live J2000 Ephemeris** (true heliocentric longitudes for any chosen UTC date) and **Time-Lapse Orbital Simulation** (`0x–15x` speed slider & presets, starting from current ephemeris longitudes).
 - **Mission-Control Glassmorphic HUD:** Collapsible left controls drawer, `Pause`, `Reset View`, `Fullscreen`, optional WebXR VR mode, active body camera tracking, and responsive bottom celestial rail.
 - **Compare Worlds & Telemetry Matrix:** Live-filtered comparison table showing physical radii relative to Earth, computed solar & Earth distances, one-way light delay, reference moon counts, surface temperatures, and instant camera fly-to.

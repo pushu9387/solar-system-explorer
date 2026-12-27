@@ -11,6 +11,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const html = read("index.html");
 const js = read("js/main.js");
 const ephemJs = read("js/ephemeris.js");
+const weatherJs = read("api/space-weather.js");
 const css = read("css/style.css");
 const readme = read("README.md");
 const license = read("LICENSE");
@@ -25,7 +26,7 @@ assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html), "No remote 
 assert.ok(!/<script[^>]+src=["']https?:/i.test(html), "No remote JavaScript may be loaded");
 assert.ok(!/@import\s+url\(["']?https?:/i.test(css), "No remote CSS imports may be loaded");
 assert.ok(
-  !/\.innerHTML\s*=|\bdocument\.write\s*\(|\beval\s*\(|new\s+Function\s*\(/.test(js + "\n" + ephemJs),
+  !/\.innerHTML\s*=|\bdocument\.write\s*\(|\beval\s*\(|new\s+Function\s*\(/.test(js + "\n" + ephemJs + "\n" + weatherJs),
   "Dynamic DOM must use safe DOM APIs; eval and HTML-string sinks are prohibited"
 );
 assert.ok(js.includes("console.debug('[Solar System Explorer]'"), "Debug logger must not recurse");
@@ -64,4 +65,32 @@ assert.ok(j2000.planets.jupiter.rAu > 4.95 && j2000.planets.jupiter.rAu < 5.46, 
 assert.ok(j2000.planets.neptune.rAu > 29.8 && j2000.planets.neptune.rAu < 30.4, "Neptune radius within orbit range");
 assert.ok(j2000.planets.earth.sunDelayLabel.includes("min"), "Earth sunlight delay should measure in minutes (~8.3 min)");
 
-process.stdout.write("Solar System Explorer ephemeris, security, and asset checks passed.\n");
+// Hohmann Transfer Planner checks (Earth -> Mars classical mission geometry)
+const earthMars = ephemeris.computeHohmannTransfer("earth", "mars", new Date("2026-12-27T12:00:00Z"));
+assert.ok(earthMars, "Earth -> Mars plan must compute");
+assert.equal(earthMars.transferDirection, "outbound");
+assert.ok(earthMars.tofDays > 250 && earthMars.tofDays < 268, "Earth-Mars Hohmann TOF should be ~259 days");
+assert.ok(earthMars.totalDvKmS > 5.2 && earthMars.totalDvKmS < 6.0, "Earth-Mars heliocentric delta-v should be ~5.59 km/s");
+assert.ok(earthMars.optimalPhaseDeg > 40 && earthMars.optimalPhaseDeg < 48, "Earth-Mars optimal phase angle should be ~44 deg");
+assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(earthMars.nextWindowIso), "Next launch window must be valid ISO date");
+assert.equal(ephemeris.computeHohmannTransfer("earth", "earth"), null, "Same planet transfer must return null");
+
+// NOAA SWPC telemetry parser checks
+const parsedWeather = ephemeris.parseSpaceWeatherPayloads(
+  [
+    ["time_tag", "Kp", "a_running", "station_count"],
+    ["2026-12-27 12:00:00.000", "5.33", "22", "8"],
+  ],
+  [
+    { time_tag: "2026-12-27T12:05:00Z", proton_speed: 482.4, proton_density: 6.1 },
+  ]
+);
+assert.equal(parsedWeather.live, true);
+assert.equal(parsedWeather.kp, 5.33);
+assert.equal(parsedWeather.stormScale, "G1 Minor");
+assert.equal(parsedWeather.solarWindSpeedKmS, 482.4);
+
+const offlineWeather = ephemeris.parseSpaceWeatherPayloads(null, null);
+assert.equal(offlineWeather.live, false);
+
+process.stdout.write("Solar System Explorer ephemeris, Hohmann planner, SWPC parser, and security checks passed.\n");

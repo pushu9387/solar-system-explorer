@@ -23,6 +23,7 @@ jobs:
         run: |
           node --check js/ephemeris.js
           node --check js/main.js
+          node --check api/space-weather.js
       - name: Verify ephemeris, security, CSP and local assets
         run: node tests/quality.mjs
       - name: Check whitespace and merge markers

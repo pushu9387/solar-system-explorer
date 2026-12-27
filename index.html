@@ -45,6 +45,10 @@
     </div>
 
     <div class="hud-actions">
+      <div id="swpc-chip" class="swpc-chip mono" title="Live NOAA Space Weather Telemetry">
+        <span class="swpc-dot" aria-hidden="true"></span>
+        <span id="swpc-label">Solar Wind: Standby</span>
+      </div>
       <button id="toggle-controls-btn" type="button" class="hud-btn" title="Toggle Controls Panel">
         Controls
       </button>
@@ -59,6 +63,9 @@
       </button>
       <button id="vr-button" type="button" class="hud-btn">
         VR Mode
+      </button>
+      <button id="mission-planner-btn" type="button" class="hud-btn">
+        Mission Planner
       </button>
       <button id="compare-worlds-btn" type="button" class="hud-btn hud-btn-primary">
         Compare Worlds
@@ -171,6 +178,60 @@
           </thead>
           <tbody id="compare-table-body"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interplanetary Hohmann Mission Planner Modal -->
+  <div id="mission-modal" class="compare-modal" hidden aria-modal="true" role="dialog" aria-labelledby="mission-modal-title">
+    <div class="compare-dialog mission-dialog hud-panel">
+      <div class="compare-head">
+        <div>
+          <div class="dossier-kicker mono">ASTRODYNAMICS &amp; HOHMANN SOLVER</div>
+          <h2 id="mission-modal-title">Interplanetary Launch Window &amp; &Delta;v Planner</h2>
+        </div>
+        <button id="close-mission-btn" type="button" class="close-btn" aria-label="Close mission planner"></button>
+      </div>
+      <div class="mission-controls">
+        <label class="mission-field">
+          <span class="fact-lbl">Departure Body</span>
+          <select id="mission-origin" aria-label="Departure planet">
+            <option value="mercury">Mercury</option>
+            <option value="venus">Venus</option>
+            <option value="earth" selected>Earth</option>
+            <option value="mars">Mars</option>
+            <option value="jupiter">Jupiter</option>
+            <option value="saturn">Saturn</option>
+            <option value="uranus">Uranus</option>
+            <option value="neptune">Neptune</option>
+          </select>
+        </label>
+        <label class="mission-field">
+          <span class="fact-lbl">Destination Body</span>
+          <select id="mission-target" aria-label="Destination planet">
+            <option value="mercury">Mercury</option>
+            <option value="venus">Venus</option>
+            <option value="earth">Earth</option>
+            <option value="mars" selected>Mars</option>
+            <option value="jupiter">Jupiter</option>
+            <option value="saturn">Saturn</option>
+            <option value="uranus">Uranus</option>
+            <option value="neptune">Neptune</option>
+          </select>
+        </label>
+        <label class="toggle-row mission-arc-toggle" for="mission-show-arc">
+          <span>3D Transfer Arc</span>
+          <input id="mission-show-arc" type="checkbox" checked />
+        </label>
+      </div>
+      <div id="mission-stats-grid" class="dossier-grid mission-stats-grid"></div>
+      <div class="mission-footer">
+        <p id="mission-summary-note" class="ephemeris-note">
+          Coplanar vis-viva heliocentric Hohmann ellipse combined with J2000 phase scanning.
+        </p>
+        <button id="mission-jump-window" type="button" class="hud-btn hud-btn-primary">
+          Lock 3D Scene to Optimal Window
+        </button>
       </div>
     </div>
   </div>

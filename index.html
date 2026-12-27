@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solar System Explorer — Interactive 3D Observatory | Pratyush Ranjan</title>
+  <meta
+    name="description"
+    content="Interactive 3D WebGL Solar System Observatory built with Three.js by Pratyush Ranjan — featuring orbital physics controls, guided camera tours, planetary telemetry, and Web Speech narration."
+  />
+  <meta name="theme-color" content="#03050a" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2303050a'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23fbbf24'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%2338bdf8' stroke-width='2.5' transform='rotate(-22 32 32)'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="loading-eyebrow">THREE.JS WEBGL OBSERVATORY</div>
+      <h1>Solar System Explorer</h1>
+      <p class="loading-author">Built by Pratyush Ranjan</p>
+      <div id="loading-progress-container">
+        <progress id="loading-progress" value="0" max="100"></progress>
+      </div>
+      <div id="loading-texture">Initializing planetary assets...</div>
+    </div>
+  </div>
+
+  <!-- Top Mission Header -->
+  <header class="hud-topbar">
+    <div class="hud-brand">
+      <span class="hud-dot" aria-hidden="true"></span>
+      <div>
+        <div class="hud-title">SOLAR SYSTEM EXPLORER</div>
+        <div class="hud-sub">3D Ephemeris Observatory · Pratyush Ranjan</div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="toggle-controls-btn" type="button" class="hud-btn" title="Toggle Controls Panel">
+        Controls
+      </button>
+      <button id="pause-button" type="button" class="hud-btn" title="Space: Pause / Resume">
+        Pause
+      </button>
+      <button id="reset-camera-btn" type="button" class="hud-btn" title="R: Reset Camera">
+        Reset View
+      </button>
+      <button id="fullscreen-button" type="button" class="hud-btn">
+        Fullscreen
+      </button>
+      <button id="vr-button" type="button" class="hud-btn">
+        VR Mode
+      </button>
+      <button id="compare-worlds-btn" type="button" class="hud-btn hud-btn-primary">
+        Compare Worlds
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Simulation Controls Drawer -->
+  <aside id="ui" class="hud-panel" aria-label="Simulation Controls">
+    <div class="panel-head">
+      <h2>Mission Controls</h2>
+      <span class="mono badge-tag">WEBGL</span>
+    </div>
+
+    <div class="control-group speed-group">
+      <div class="control-label-row">
+        <label for="speed">Orbital Time Scale</label>
+        <span id="speed-value" class="value-display mono">1.0x</span>
+      </div>
+      <input id="speed" type="range" min="0" max="15" value="1" step="0.1" />
+      <div class="speed-presets" role="group" aria-label="Speed presets">
+        <button type="button" class="preset-chip" data-speed="0.2">0.2x</button>
+        <button type="button" class="preset-chip is-active" data-speed="1">1x</button>
+        <button type="button" class="preset-chip" data-speed="4">4x</button>
+        <button type="button" class="preset-chip" data-speed="10">10x</button>
+      </div>
+    </div>
+
+    <div class="toggles-list">
+      <label class="toggle-row" for="show-orbits">
+        <span>Orbital Paths</span>
+        <input id="show-orbits" type="checkbox" checked />
+      </label>
+      <label class="toggle-row" for="show-labels">
+        <span>Celestial Labels</span>
+        <input id="show-labels" type="checkbox" checked />
+      </label>
+      <label class="toggle-row" for="show-asteroids">
+        <span>Asteroid &amp; Kuiper Belts</span>
+        <input id="show-asteroids" type="checkbox" checked />
+      </label>
+      <label class="toggle-row" for="show-scale">
+        <span>Distance Telemetry</span>
+        <input id="show-scale" type="checkbox" />
+      </label>
+      <label class="toggle-row" for="follow-selected">
+        <span>Track Selected Body</span>
+        <input id="follow-selected" type="checkbox" checked />
+      </label>
+      <label class="toggle-row" for="real-scale">
+        <span>Proportional Sizes</span>
+        <input id="real-scale" type="checkbox" />
+      </label>
+      </label>
+      <label class="toggle-row" for="auto-rotate">
+        <span>Auto-Orbit Camera</span>
+        <input id="auto-rotate" type="checkbox" checked />
+      </label>
+    </div>
+
+    <div class="hud-shortcuts mono">
+      <span>Space: Pause Orbits</span>
+      <span>R: Reset</span>
+      <span>← / →: Cycle</span>
+      <span>2×Click: Fly</span>
+    </div>
+  </aside>
+
+  <!-- Planet Comparison & Finder Modal -->
+  <div id="compare-modal" class="compare-modal" hidden aria-modal="true" role="dialog" aria-labelledby="compare-modal-title">
+    <div class="compare-dialog hud-panel">
+      <div class="compare-head">
+        <div>
+          <div class="dossier-kicker mono">SOLAR SYSTEM MATRIX</div>
+          <h2 id="compare-modal-title">Compare Worlds &amp; Physical Telemetry</h2>
+        </div>
+        <button id="close-compare-btn" type="button" class="close-btn" aria-label="Close comparison matrix"></button>
+      </div>
+      <div class="compare-toolbar">
+        <input id="compare-search" type="search" placeholder="Filter by name, class, or atmosphere..." aria-label="Filter celestial bodies" />
+        <span id="compare-count" class="mono muted-count">12 bodies</span>
+      </div>
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Body</th>
+              <th>Class</th>
+              <th>Diameter</th>
+              <th>Earth Ratio</th>
+              <th>Light Time</th>
+              <th>Moons</th>
+              <th>Temp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="compare-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Planet Dossier Panel -->
+  <aside id="info-panel" class="hud-panel" aria-label="Celestial Body Dossier">
+    <button
+      id="close-info-btn"
+      type="button"
+      class="close-btn"
+      aria-label="Close planet dossier"
+    ></button>
+
+    <div class="dossier-kicker mono">PLANETARY DOSSIER</div>
+    <h2 id="info-title">Earth (Terra)</h2>
+
+    <div id="info-content" class="dossier-grid">
+      <div class="planet-fact">
+        <span class="fact-lbl">Classification</span>
+        <span id="info-type" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Diameter</span>
+        <span id="info-diameter" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Distance</span>
+        <span id="info-distance" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Orbital Period</span>
+        <span id="info-period" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Rotation Period</span>
+        <span id="info-rotation" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Known Moons</span>
+        <span id="info-moons" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Atmosphere</span>
+        <span id="info-atmosphere" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Temperature</span>
+        <span id="info-temperature" class="fact-val">-</span>
+      </div>
+      <div class="planet-fact fact-full">
+        <span class="fact-lbl">Scientific Highlight</span>
+        <span id="info-fact" class="fact-val">-</span>
+      </div>
+    </div>
+
+    <div class="dossier-actions">
+      <button id="fly-to-selected" type="button" class="hud-btn hud-btn-primary">
+        Focus Camera
+      </button>
+      <button id="read-aloud" type="button" class="hud-btn">
+        Narrate Facts
+      </button>
+    </div>
+  </aside>
+
+  <!-- Scale Indicator -->
+  <div id="scale-indicator" class="hud-panel mono">
+    Camera Distance: ~<span id="scale-value">1,000</span> × 10³ km from Sol
+  </div>
+
+  <!-- Bottom Quick-Jump Rail + Guided Tour Dock -->
+  <footer class="hud-bottom-dock">
+    <div id="planet-nav" class="planet-nav" aria-label="Quick select celestial body"></div>
+
+    <div class="dock-controls-row">
+      <div id="tour-controls" class="hud-panel dock-pill">
+        <button id="prev-planet" type="button" class="hud-btn">← Prev</button>
+        <button id="tour-btn" type="button" class="hud-btn hud-btn-primary">Start Guided Tour</button>
+        <button id="next-planet" type="button" class="hud-btn">Next →</button>
+      </div>
+
+      <div id="voice-controls" class="hud-panel dock-pill" aria-label="Voice narration controls">
+        <span class="mono voice-tag">AUDIO</span>
+        <button id="voice-play" type="button" class="hud-btn" title="Resume Voice">▶</button>
+        <button id="voice-pause" type="button" class="hud-btn" title="Pause Voice">⏸</button>
+        <button id="voice-stop" type="button" class="hud-btn" title="Stop Voice">⏹</button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/core/three.min.js"></script>
+  <script src="js/core/GLTFLoader.js"></script>
+  <script src="js/core/tween.umd.js"></script>
+  <script src="js/core/orbitControls.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

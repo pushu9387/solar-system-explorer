@@ -39,6 +39,14 @@ assert.ok(
   readme.includes("https://pushu9387.github.io/solar-system-explorer/"),
   "README must publish the established GitHub Pages URL"
 );
+assert.ok(
+  html.includes('rel="canonical" href="https://pushu9387.github.io/solar-system-explorer/"'),
+  "HTML canonical URL must match the established GitHub Pages address"
+);
+assert.ok(
+  html.includes('property="og:url" content="https://pushu9387.github.io/solar-system-explorer/"'),
+  "Social sharing URL must match the established GitHub Pages address"
+);
 assert.ok(existsSync(join(root, ".nojekyll")), "GitHub Pages must skip unnecessary Jekyll processing");
 assert.ok(
   js.includes("new URL('api/space-weather', window.location.href)"),

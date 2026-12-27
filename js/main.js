@@ -1269,11 +1269,13 @@ function fetchLiveSpaceWeather() {
     const chip = document.getElementById('swpc-chip');
     if (!label) return;
 
-    fetch('/api/space-weather')
+    const weatherEndpoint = new URL('api/space-weather', window.location.href);
+
+    fetch(weatherEndpoint)
         .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Unavailable'))))
         .then((data) => {
             if (!data || !data.live) {
-                label.textContent = 'J2000 Ephemeris Ready';
+                label.textContent = 'Ephemeris Ready · NOAA Offline';
                 return;
             }
             const kpPart = data.kp !== null ? `Kp ${data.kp.toFixed(1)} (${data.stormScale})` : 'SWPC Live';
@@ -1284,7 +1286,8 @@ function fetchLiveSpaceWeather() {
             }
         })
         .catch(() => {
-            label.textContent = 'J2000 Ephemeris Ready';
+            // GitHub Pages is static hosting and cannot run the optional Vercel API route.
+            label.textContent = 'Ephemeris Ready · NOAA Offline';
         });
 }
 

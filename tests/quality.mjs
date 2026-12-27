@@ -93,4 +93,12 @@ assert.equal(parsedWeather.solarWindSpeedKmS, 482.4);
 const offlineWeather = ephemeris.parseSpaceWeatherPayloads(null, null);
 assert.equal(offlineWeather.live, false);
 
+const objectKpWeather = ephemeris.parseSpaceWeatherPayloads(
+  [{ time_tag: "2026-12-27T09:00:00", Kp: 2.33, a_running: 9, station_count: 8 }],
+  null
+);
+assert.equal(objectKpWeather.live, true);
+assert.equal(objectKpWeather.kp, 2.33);
+assert.equal(objectKpWeather.stormScale, "G0 Quiet");
+
 process.stdout.write("Solar System Explorer ephemeris, Hohmann planner, SWPC parser, and security checks passed.\n");

@@ -243,13 +243,20 @@
   function parseSpaceWeatherPayloads(kpPayload, windPayload) {
     let kp = null;
     let kpTime = null;
-    if (Array.isArray(kpPayload) && kpPayload.length > 1) {
+    if (Array.isArray(kpPayload) && kpPayload.length > 0) {
       const latest = kpPayload[kpPayload.length - 1];
       if (Array.isArray(latest) && latest.length >= 2) {
         const parsedKp = Number(latest[1]);
         if (Number.isFinite(parsedKp) && parsedKp >= 0 && parsedKp <= 9.5) {
           kp = parsedKp;
           kpTime = typeof latest[0] === 'string' ? latest[0] : null;
+        }
+      } else if (latest && typeof latest === 'object') {
+        const candidate = latest.Kp ?? latest.estimated_kp ?? latest.kp_index;
+        const parsedKp = Number(candidate);
+        if (Number.isFinite(parsedKp) && parsedKp >= 0 && parsedKp <= 9.5) {
+          kp = parsedKp;
+          kpTime = typeof latest.time_tag === 'string' ? latest.time_tag : null;
         }
       }
     }

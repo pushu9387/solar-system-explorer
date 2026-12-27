@@ -1,3 +1,26 @@
+# Dependencies
 node_modules/
+
+# Environment and credentials (this repository is public)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Generated build output and source maps
+dist/
+build/
+.vercel/
+coverage/
+*.map
+*.tsbuildinfo
+
+# Logs and local metadata
+*.log
 .DS_Store
 Thumbs.db

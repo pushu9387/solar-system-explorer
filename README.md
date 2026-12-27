@@ -1,12 +1,12 @@
 # Solar System Explorer
 
-[![Live on GitHub Pages](https://img.shields.io/badge/Live-GitHub%20Pages-38bdf8?style=flat-square&logo=github)](https://pushu9387.github.io/solar-system-explorer/)
+[![Live on Vercel](https://img.shields.io/badge/Live-Vercel-000000?style=flat-square&logo=vercel)](https://solar-system-explorer-six-jet.vercel.app)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
 [![GitHub](https://img.shields.io/badge/GitHub-%40pushu9387-3b82f6?style=flat-square)](https://github.com/pushu9387)
 
 Interactive 3D WebGL observatory of our solar system built with **Three.js**, **Tween.js**, and the **Web Speech API** by **Pratyush Ranjan** (`@pushu9387`).
 
-**Live Experience:** https://pushu9387.github.io/solar-system-explorer/
+**Live Experience:** https://solar-system-explorer-six-jet.vercel.app
 
 ---
 
@@ -33,9 +33,13 @@ Interactive 3D WebGL observatory of our solar system built with **Three.js**, **
 npx serve .
 ```
 
-Zero build step required — deployable directly via **GitHub Pages** or **Vercel** (`vercel.json` included).
+Zero build step required. The public website is deployed through **Vercel**. GitHub source remains private; deployment is linked to the repository.
 
 ---
+
+## Educational scope
+
+This is an interactive educational visualization, not a precision ephemeris or navigation tool. Orbital distances, body sizes and time scales may be visually adjusted for exploration.
 
 ## Author
 

@@ -1,10 +1,10 @@
 # Solar System Explorer
 
-[![Hosting](https://img.shields.io/badge/Hosting-Vercel%20Free-000000?style=flat-square&logo=vercel)](https://vercel.com)
+[![Hosting](https://img.shields.io/badge/Hosting-Vercel%20Free-000000?style=flat-square&logo=vercel)](https://solar-system-explorer-six-jet.vercel.app/)
 [![Three.js](https://img.shields.io/badge/Three.js-WebGL-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
 [![GitHub](https://img.shields.io/badge/GitHub-%40pushu9387-3b82f6?style=flat-square)](https://github.com/pushu9387)
 
-Interactive 3D WebGL solar system observatory combining a compressed Three.js scene with an analytical **J2000 Keplerian ephemeris solver** (`js/ephemeris.js`) and Web Speech narration. Source repository is kept private; the static observatory runs publicly on Vercel Hobby at zero cost.
+Interactive 3D WebGL solar system observatory combining a compressed Three.js scene with an analytical **J2000 Keplerian ephemeris solver** (`js/ephemeris.js`) and Web Speech narration. Source repository is kept private; the static observatory runs publicly on Vercel Hobby at zero cost. **Official live demo:** [Open Solar System Explorer](https://solar-system-explorer-six-jet.vercel.app/). The old GitHub Pages URL is retired; use the Vercel URL for public sharing.
 
 ---
 

@@ -32,8 +32,21 @@ assert.ok(
 assert.ok(js.includes("console.debug('[Solar System Explorer]'"), "Debug logger must not recurse");
 assert.ok(!/function debugLog\([^)]*\)\s*\{[^}]*debugLog\(/.test(js), "Debug logger must not recursively call itself");
 assert.ok(
-  !/(Pratyush|Ranjan|github\.io)/i.test(html + "\n" + readme + "\n" + license),
-  "Personal full names and stale public GitHub Pages links must not appear in source"
+  !/(Pratyush|Ranjan)/i.test(html + "\n" + readme + "\n" + license),
+  "Personal full names must not appear in public source"
+);
+assert.ok(
+  readme.includes("https://pushu9387.github.io/solar-system-explorer/"),
+  "README must publish the established GitHub Pages URL"
+);
+assert.ok(existsSync(join(root, ".nojekyll")), "GitHub Pages must skip unnecessary Jekyll processing");
+assert.ok(
+  js.includes("new URL('api/space-weather', window.location.href)"),
+  "Optional API requests must resolve relative to the project base path on GitHub Pages"
+);
+assert.ok(
+  !/fetch\(['"]\/api\//.test(js),
+  "Project subpath hosting must not use domain-root API paths"
 );
 
 const scriptSources = [...html.matchAll(/<script\s+src=["']([^"']+)["']/gi)].map((match) => match[1]);

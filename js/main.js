@@ -3,7 +3,7 @@
 /* ============================================= */
 
 const DEBUG = false;
-function debugLog(...args) { if (DEBUG) debugLog(...args); }
+function debugLog(...args) { if (DEBUG) console.debug('[Solar System Explorer]', ...args); }
 
 let scene, camera, renderer, controls;
 const planets = [];
@@ -194,7 +194,7 @@ const planetData = [
         distance: '778.3 million km from Sun',
         period: '11.86 Earth years',
         rotation: '9 hours 55 minutes (fastest)',
-        moons: 79,
+        moons: 115,
         atmosphere: '90% H₂, 10% He with ammonia clouds',
         temperature: '-145°C at cloud tops',
         fact: 'Jupiter has a storm (Great Red Spot) that has raged for at least 400 years. It\'s so massive that it could swallow Earth.',
@@ -221,7 +221,7 @@ const planetData = [
         distance: '1.4 billion km from Sun',
         period: '29.5 Earth years',
         rotation: '10 hours 33 minutes',
-        moons: 82,
+        moons: 293,
         atmosphere: '96% H₂, 3% He with ammonia clouds',
         temperature: '-178°C at cloud tops',
         fact: 'Saturn\'s rings are made mostly of chunks of ice and rock. It\'s the least dense planet - it would float in water!',
@@ -248,7 +248,7 @@ const planetData = [
         distance: '2.9 billion km from Sun',
         period: '84 Earth years',
         rotation: '17 hours 14 minutes (retrograde)',
-        moons: 27,
+        moons: 29,
         atmosphere: '83% H₂, 15% He, 2% CH₄',
         temperature: '-224°C (coldest planet)',
         fact: 'Uranus rotates on its side with an axial tilt of 98 degrees! It was the first planet discovered with a telescope.',
@@ -270,7 +270,7 @@ const planetData = [
         distance: '4.5 billion km from Sun',
         period: '165 Earth years',
         rotation: '16 hours 6 minutes',
-        moons: 14,
+        moons: 16,
         atmosphere: '80% H₂, 19% He, 1% CH₄',
         temperature: '-214°C',
         fact: 'Neptune has the strongest winds in the solar system - over 2,000 km/h! It was the first planet predicted mathematically before being observed.',
@@ -410,9 +410,22 @@ function init() {
         
     } catch (error) {
         console.error("Initialization error:", error);
-        document.getElementById('loading').innerHTML = 
-            `<div>Error loading solar system</div>
-             <div style='margin-top:20px;color:#ff6666'>${error.message}</div>`;
+        const loading = document.getElementById('loading');
+        const errorCard = document.createElement('div');
+        errorCard.className = 'loading-card';
+
+        const errorTitle = document.createElement('h2');
+        errorTitle.textContent = 'Solar System Explorer could not start';
+
+        const errorMessage = document.createElement('p');
+        errorMessage.style.marginTop = '20px';
+        errorMessage.style.color = '#ff6666';
+        errorMessage.textContent = error instanceof Error
+            ? error.message
+            : 'An unexpected browser error occurred. Please reload the page.';
+
+        errorCard.append(errorTitle, errorMessage);
+        loading.replaceChildren(errorCard);
     }
 }
 
@@ -1043,10 +1056,16 @@ function setupMissionHudExtras() {
             btn.type = 'button';
             btn.className = 'planet-pill';
             btn.dataset.planetName = p.name;
-            btn.innerHTML = `<span class="planet-dot" style="background:${p.labelColor}"></span><span>${p.name.split(' (')[0]}</span>`;
-            btn.addEventListener('click', () => {
-                flyToPlanet(idx);
-            });
+
+            const dot = document.createElement('span');
+            dot.className = 'planet-dot';
+            dot.style.backgroundColor = p.labelColor;
+
+            const label = document.createElement('span');
+            label.textContent = p.name.split(' (')[0];
+
+            btn.append(dot, label);
+            btn.addEventListener('click', () => flyToPlanet(idx));
             nav.appendChild(btn);
         });
     }
@@ -1104,14 +1123,6 @@ function computeLightTimeLabel(distanceStr) {
     return seconds >= 120 ? `${(seconds / 60).toFixed(1)} min` : `${Math.round(seconds)} sec`;
 }
 
-function escapeHtmlSafe(str) {
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
 function setupCompareModal() {
     const openBtn = document.getElementById('compare-worlds-btn');
     const modal = document.getElementById('compare-modal');
@@ -1136,23 +1147,49 @@ function setupCompareModal() {
         if (countLabel) {
             countLabel.textContent = `${matches.length} ${matches.length === 1 ? 'body' : 'bodies'}`;
         }
-        tbody.innerHTML = matches
-            .map(({ p, index }) => {
-                const earthRatio = `${(p.realSize / 12742).toFixed(2)}×`;
-                const lightTime = computeLightTimeLabel(p.distance);
-                return `
-                  <tr>
-                    <td><span class="compare-body-cell"><span class="planet-dot" style="background:${escapeHtmlSafe(p.labelColor)}"></span>${escapeHtmlSafe(p.name)}</span></td>
-                    <td>${escapeHtmlSafe(p.type)}</td>
-                    <td class="mono">${escapeHtmlSafe(p.diameter)}</td>
-                    <td class="mono">${escapeHtmlSafe(earthRatio)}</td>
-                    <td class="mono">${escapeHtmlSafe(lightTime)}</td>
-                    <td class="mono">${escapeHtmlSafe(String(p.moons))}</td>
-                    <td>${escapeHtmlSafe(p.temperature)}</td>
-                    <td><button type="button" class="hud-btn hud-btn-primary compare-fly-btn" data-fly-idx="${index}">Fly</button></td>
-                  </tr>`;
-            })
-            .join('');
+        const rows = matches.map(({ p, index }) => {
+            const row = document.createElement('tr');
+            const bodyCell = document.createElement('td');
+            const bodyLabel = document.createElement('span');
+            bodyLabel.className = 'compare-body-cell';
+
+            const dot = document.createElement('span');
+            dot.className = 'planet-dot';
+            dot.style.backgroundColor = p.labelColor;
+
+            const name = document.createElement('span');
+            name.textContent = p.name;
+            bodyLabel.append(dot, name);
+            bodyCell.appendChild(bodyLabel);
+            row.appendChild(bodyCell);
+
+            const values = [
+                p.type,
+                p.diameter,
+                `${(p.realSize / 12742).toFixed(2)}×`,
+                computeLightTimeLabel(p.distance),
+                String(p.moons),
+                p.temperature,
+            ];
+            values.forEach((value, valueIndex) => {
+                const cell = document.createElement('td');
+                if (valueIndex >= 1 && valueIndex <= 4) cell.className = 'mono';
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement('td');
+            const flyButton = document.createElement('button');
+            flyButton.type = 'button';
+            flyButton.className = 'hud-btn hud-btn-primary compare-fly-btn';
+            flyButton.dataset.flyIdx = String(index);
+            flyButton.textContent = 'Fly';
+            actionCell.appendChild(flyButton);
+            row.appendChild(actionCell);
+            return row;
+        });
+
+        tbody.replaceChildren(...rows);
     };
 
     openBtn.addEventListener('click', () => {
@@ -1168,6 +1205,7 @@ function setupCompareModal() {
     });
     searchInput?.addEventListener('input', () => renderRows(searchInput.value));
     tbody.addEventListener('click', (e) => {
+        if (!(e.target instanceof Element)) return;
         const btn = e.target.closest('.compare-fly-btn');
         if (!btn) return;
         const idx = Number(btn.dataset.flyIdx);

@@ -17,6 +17,11 @@ let isTourActive = false;
 let autoRotate = true;
 let realScaleMode = false;
 let followSelected = true;
+let ephemerisLockMode = false;
+let activeEphemerisDate = new Date();
+let ephemerisSnapshot = typeof SolarEphemeris !== 'undefined'
+    ? SolarEphemeris.computeSnapshot(activeEphemerisDate)
+    : null;
 let simTime = 0;
 let lastFrameTime = performance.now();
 let prevTrackedPos = null;
@@ -655,8 +660,10 @@ function createPlanet(data) {
         })
     );
 
-    // Initial position
-    const angle = Math.random() * Math.PI * 2;
+    // Initial position (uses J2000 ephemeris longitude when supported)
+    const ephemKey = typeof SolarEphemeris !== 'undefined' ? SolarEphemeris.resolveKey(data.name) : null;
+    const ephemState = ephemKey && ephemerisSnapshot ? ephemerisSnapshot.planets[ephemKey] : null;
+    const angle = ephemState ? ephemState.lonRad : Math.random() * Math.PI * 2;
     planet.position.set(
         data.a * Math.cos(angle),
         0,
@@ -1048,6 +1055,7 @@ function setupMissionHudExtras() {
     }
 
     setupCompareModal();
+    setupEphemerisControls();
 
     const nav = document.getElementById('planet-nav');
     if (nav) {
@@ -1113,6 +1121,94 @@ function applyPlanetScaleMode() {
     });
 }
 
+function formatTelemetryForBody(planetData) {
+    if (planetData.name.includes('Sun')) {
+        return {
+            solarLabel: '0.000 AU (Origin)',
+            earthDelayLabel: ephemerisSnapshot?.planets.earth
+                ? `${ephemerisSnapshot.planets.earth.rAu.toFixed(3)} AU (${ephemerisSnapshot.planets.earth.sunDelayLabel})`
+                : '8.3 min from Earth',
+        };
+    }
+    if (planetData.name.includes('Luna') || planetData.name.includes('Moon')) {
+        return {
+            solarLabel: 'Co-orbital ~1.000 AU',
+            earthDelayLabel: '384,400 km (1.28 sec)',
+        };
+    }
+    const key = typeof SolarEphemeris !== 'undefined' ? SolarEphemeris.resolveKey(planetData.name) : null;
+    const state = key && ephemerisSnapshot ? ephemerisSnapshot.planets[key] : null;
+    if (!state) {
+        return {
+            solarLabel: 'Catalog ref.',
+            earthDelayLabel: computeLightTimeLabel(planetData.distance),
+        };
+    }
+    const millionKm = (state.earthDistKm / 1e6).toFixed(1);
+    return {
+        solarLabel: `${state.rAu.toFixed(3)} AU (${state.lonDeg.toFixed(1)}°)`,
+        earthDelayLabel: key === 'earth'
+            ? 'Observer (0.0 sec)'
+            : `${millionKm}M km (${state.earthDelayLabel})`,
+    };
+}
+
+function applyEphemerisDate(date) {
+    if (typeof SolarEphemeris === 'undefined') return;
+    activeEphemerisDate = date;
+    ephemerisSnapshot = SolarEphemeris.computeSnapshot(date);
+    planets.forEach((p) => {
+        if (p.isMoon || p.data.name.includes('Sun')) return;
+        const key = SolarEphemeris.resolveKey(p.data.name);
+        const state = key ? ephemerisSnapshot.planets[key] : null;
+        if (!state) return;
+        p.currentAngle = state.lonRad;
+        p.mesh.position.set(
+            p.data.a * Math.cos(state.lonRad),
+            0,
+            p.data.b * Math.sin(state.lonRad)
+        );
+    });
+    simTime = 0;
+    if (selectedPlanet) {
+        showPlanetInfo(selectedPlanet.data);
+    }
+}
+
+function setupEphemerisControls() {
+    const lockInput = document.getElementById('ephemeris-lock');
+    const dateInput = document.getElementById('ephemeris-date');
+    const todayBtn = document.getElementById('ephemeris-today');
+    const speedInput = document.getElementById('speed');
+    if (dateInput) {
+        dateInput.value = activeEphemerisDate.toISOString().slice(0, 10);
+        dateInput.addEventListener('change', () => {
+            if (!dateInput.value) return;
+            const parsed = new Date(`${dateInput.value}T12:00:00Z`);
+            if (!Number.isNaN(parsed.getTime())) {
+                applyEphemerisDate(parsed);
+            }
+        });
+    }
+    if (todayBtn) {
+        todayBtn.addEventListener('click', () => {
+            const now = new Date();
+            if (dateInput) dateInput.value = now.toISOString().slice(0, 10);
+            applyEphemerisDate(now);
+        });
+    }
+    if (lockInput) {
+        lockInput.addEventListener('change', (e) => {
+            ephemerisLockMode = e.target.checked;
+            if (ephemerisLockMode) {
+                const chosen = dateInput?.value ? new Date(`${dateInput.value}T12:00:00Z`) : new Date();
+                applyEphemerisDate(Number.isNaN(chosen.getTime()) ? new Date() : chosen);
+            }
+            if (speedInput) speedInput.disabled = ephemerisLockMode;
+        });
+    }
+}
+
 function computeLightTimeLabel(distanceStr) {
     if (!distanceStr || distanceStr.includes('Center')) return '0.0 min';
     if (distanceStr.includes('km from Earth')) return '1.28 sec (from Earth)';
@@ -1163,17 +1259,19 @@ function setupCompareModal() {
             bodyCell.appendChild(bodyLabel);
             row.appendChild(bodyCell);
 
+            const telemetry = formatTelemetryForBody(p);
             const values = [
                 p.type,
                 p.diameter,
                 `${(p.realSize / 12742).toFixed(2)}×`,
-                computeLightTimeLabel(p.distance),
+                telemetry.solarLabel,
+                telemetry.earthDelayLabel,
                 String(p.moons),
                 p.temperature,
             ];
             values.forEach((value, valueIndex) => {
                 const cell = document.createElement('td');
-                if (valueIndex >= 1 && valueIndex <= 4) cell.className = 'mono';
+                if (valueIndex >= 1 && valueIndex <= 5) cell.className = 'mono';
                 cell.textContent = value;
                 row.appendChild(cell);
             });
@@ -1603,6 +1701,7 @@ function readAloud() {
 /* ============================================= */
 
 function showPlanetInfo(planetData) {
+    const telemetry = formatTelemetryForBody(planetData);
     Object.entries({
         'info-title': planetData.name,
         'info-type': planetData.type,
@@ -1613,9 +1712,12 @@ function showPlanetInfo(planetData) {
         'info-moons': planetData.moons,
         'info-atmosphere': planetData.atmosphere,
         'info-temperature': planetData.temperature,
+        'info-ephem-dist': telemetry.solarLabel,
+        'info-earth-delay': telemetry.earthDelayLabel,
         'info-fact': planetData.fact
     }).forEach(([id, value]) => {
-        document.getElementById(id).textContent = value;
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
     });
     
     const panel = document.getElementById('info-panel');
@@ -1656,8 +1758,8 @@ function animate() {
     const dtSec = Math.min(0.1, (nowMs - lastFrameTime) / 1000);
     lastFrameTime = nowMs;
 
-    const speedFactor = parseFloat(document.getElementById('speed').value) || 0;
-    if (!isPaused) {
+    const speedFactor = ephemerisLockMode ? 0 : (parseFloat(document.getElementById('speed').value) || 0);
+    if (!isPaused && !ephemerisLockMode) {
         simTime += dtSec * speedFactor;
     }
 
@@ -1667,7 +1769,7 @@ function animate() {
 
     controls.autoRotate = autoRotate && !isTourActive && !vrEnabled;
 
-    if (!isPaused) {
+    if (!isPaused && !ephemerisLockMode) {
         planets.forEach(planet => {
             if (planet.isMoon) {
                 const moonAngle = simTime * 0.5 * planet.orbitSpeed;

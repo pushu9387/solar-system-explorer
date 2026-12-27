@@ -2,7 +2,7 @@ name: Solar System Explorer Quality Gate
 
 on:
   push:
-    branches: [main, "security-hardening/**"]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -15,15 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # actions/checkout v6.0.2
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-      # actions/setup-node v7.2.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 26.13.0
+          node-version: 22
       - name: Check JavaScript syntax
-        run: node --check js/main.js
-      - name: Verify security, CSP and local assets
+        run: |
+          node --check js/ephemeris.js
+          node --check js/main.js
+      - name: Verify ephemeris, security, CSP and local assets
         run: node tests/quality.mjs
       - name: Check whitespace and merge markers
         run: |

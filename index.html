@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Solar System Explorer — Interactive 3D Observatory | Pratyush Ranjan</title>
+  <title>Solar System Explorer — Interactive 3D Ephemeris Observatory</title>
   <meta
     name="description"
-    content="Interactive 3D WebGL Solar System Observatory built with Three.js by Pratyush Ranjan — featuring orbital physics controls, guided camera tours, planetary telemetry, and Web Speech narration."
+    content="Interactive 3D WebGL Solar System Observatory with Three.js visuals, analytical J2000 Keplerian ephemeris telemetry, planetary comparison matrix, and Web Speech narration."
   />
   <meta name="theme-color" content="#03050a" />
   <meta name="referrer" content="no-referrer" />
@@ -26,7 +26,7 @@
     <div class="loading-card">
       <div class="loading-eyebrow">THREE.JS WEBGL OBSERVATORY</div>
       <h1>Solar System Explorer</h1>
-      <p class="loading-author">Built by Pratyush Ranjan</p>
+      <p class="loading-author">Interactive 3D WebGL &amp; J2000 Ephemeris Observatory</p>
       <div id="loading-progress-container">
         <progress id="loading-progress" value="0" max="100"></progress>
       </div>
@@ -40,7 +40,7 @@
       <span class="hud-dot" aria-hidden="true"></span>
       <div>
         <div class="hud-title">SOLAR SYSTEM EXPLORER</div>
-        <div class="hud-sub">3D Ephemeris Observatory · Pratyush Ranjan</div>
+        <div class="hud-sub">3D J2000 Ephemeris Observatory · @pushu9387</div>
       </div>
     </div>
 
@@ -118,6 +118,20 @@
       </label>
     </div>
 
+    <div class="ephemeris-box">
+      <label class="toggle-row" for="ephemeris-lock">
+        <span>J2000 Date Lock</span>
+        <input id="ephemeris-lock" type="checkbox" />
+      </label>
+      <div class="ephemeris-row">
+        <input id="ephemeris-date" type="date" min="1800-01-01" max="2050-12-31" aria-label="Observatory UTC date" />
+        <button id="ephemeris-today" type="button" class="hud-btn">Now</button>
+      </div>
+      <p id="ephemeris-note" class="ephemeris-note">
+        Visual radii &amp; spacing are compressed; J2000 Keplerian solver computes real heliocentric longitudes &amp; Earth distances (1800–2050).
+      </p>
+    </div>
+
     <div class="hud-shortcuts mono">
       <span>Space: Pause Orbits</span>
       <span>R: Reset</span>
@@ -148,7 +162,8 @@
               <th>Class</th>
               <th>Diameter</th>
               <th>Earth Ratio</th>
-              <th>Light Time</th>
+              <th>Solar (J2000)</th>
+              <th>Earth Signal</th>
               <th>Moons (2026 ref.)</th>
               <th>Temp</th>
               <th>Action</th>
@@ -205,6 +220,14 @@
         <span class="fact-lbl">Temperature</span>
         <span id="info-temperature" class="fact-val">-</span>
       </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Live Solar / Ecliptic (J2000)</span>
+        <span id="info-ephem-dist" class="fact-val mono">-</span>
+      </div>
+      <div class="planet-fact">
+        <span class="fact-lbl">Earth Distance &amp; Delay</span>
+        <span id="info-earth-delay" class="fact-val mono">-</span>
+      </div>
       <div class="planet-fact fact-full">
         <span class="fact-lbl">Scientific Highlight</span>
         <span id="info-fact" class="fact-val">-</span>
@@ -250,6 +273,7 @@
   <script src="js/core/GLTFLoader.js"></script>
   <script src="js/core/tween.umd.js"></script>
   <script src="js/core/orbitControls.js"></script>
+  <script src="js/ephemeris.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

@@ -232,6 +232,8 @@ canvas {
   top: 82px;
   left: 16px;
   width: 288px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
   z-index: 110;
   padding: 16px;
   transition: transform 0.25s ease, opacity 0.25s ease;
@@ -706,4 +708,37 @@ input[type='range']::-webkit-slider-thumb {
 .compare-fly-btn {
   padding: 4px 10px;
   font-size: 0.74rem;
+}
+
+.ephemeris-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+}
+
+.ephemeris-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ephemeris-row input[type='date'] {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color-scheme: dark;
+}
+
+.ephemeris-note {
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--muted);
 }

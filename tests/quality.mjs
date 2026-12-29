@@ -11,7 +11,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const html = read("index.html");
 const js = read("js/main.js");
 const ephemJs = read("js/ephemeris.js");
-const weatherJs = read("api/space-weather.js");
+const weatherJs = read("api/space-weather.mjs");
 const css = read("css/style.css");
 const readme = read("README.md");
 const license = read("LICENSE");
